@@ -1,9 +1,27 @@
+from uuid import uuid4
+
 from fastapi.testclient import TestClient
 
 from backend.main import app
 
 
 client = TestClient(app)
+
+
+def _auth_headers():
+    email = f"api-test-{uuid4().hex}@example.com"
+    password = "ResearchRAG-Test-Password-123"
+    registered = client.post(
+        "/auth/register",
+        json={"email": email, "password": password},
+    )
+    assert registered.status_code == 200
+    login = client.post(
+        "/auth/login",
+        json={"email": email, "password": password},
+    )
+    assert login.status_code == 200
+    return {"Authorization": f"Bearer {login.json()['access_token']}"}
 
 
 def test_root():
@@ -31,9 +49,8 @@ def test_health():
 def test_invalid_query():
     response = client.post(
         "/query",
-        json={
-            "question": ""
-        }
+        json={"question": ""},
+        headers=_auth_headers(),
     )
 
     assert response.status_code == 422
@@ -42,7 +59,8 @@ def test_invalid_query():
 def test_query_missing_question():
     response = client.post(
         "/query",
-        json={}
+        json={},
+        headers=_auth_headers(),
     )
 
     assert response.status_code == 422
