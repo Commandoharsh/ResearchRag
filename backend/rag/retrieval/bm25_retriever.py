@@ -20,6 +20,10 @@ class BM25Retriever:
         if not query.strip():
             raise ValueError("Query cannot be empty.")
         if self.bm25 is None:
+            # A signed-in user with an empty knowledge base should receive no
+            # results, while legacy unscoped callers retain the old error.
+            if user_id is not None:
+                return []
             raise ValueError("BM25 retriever has not been indexed.")
         if top_k <= 0:
             return []
@@ -33,8 +37,6 @@ class BM25Retriever:
         results = []
         for index in ranked_indices:
             chunk = self.chunks[index]
-            # Authenticated requests only receive chunks explicitly assigned
-            # to their account; legacy unowned chunks are not exposed.
             if user_id is not None and chunk.metadata.get("user_id") != user_id:
                 continue
             results.append(

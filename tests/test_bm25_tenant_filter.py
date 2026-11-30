@@ -33,3 +33,9 @@ def test_bm25_excludes_legacy_unowned_chunks_for_authenticated_user():
 
     assert len(results) == 1
     assert results[0].metadata["user_id"] == "alice"
+
+
+def test_authenticated_user_with_empty_index_gets_no_results():
+    retriever = BM25Retriever()
+    retriever.index([])
+    assert retriever.retrieve("astronomy", user_id="alice") == []

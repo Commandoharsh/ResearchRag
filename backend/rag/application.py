@@ -58,9 +58,9 @@ class RAGApplication:
         )
         try:
             self.document_service.mark_indexing(document.id)
-            result = self.indexing_pipeline.index_pdf(
-                str(path), document_id=document.id, user_id=document.user_id
-            )
+            # This direct local helper is not user-scoped; authenticated uploads
+            # use index_registered_pdf and carry both document and user IDs.
+            result = self.indexing_pipeline.index_pdf(str(path))
             self.document_service.mark_indexed(document.id, result["chunks"])
             result.update({"document_id": document.id, "status": "indexed"})
             return result
@@ -93,11 +93,13 @@ class RAGApplication:
 
     def query(self, question: str, conversation_context=None, user_id: str | None = None):
         self.state.refresh_bm25_if_changed()
-        return self.rag_service.query(
-            question=question,
-            conversation_context=conversation_context,
-            user_id=user_id,
-        )
+        kwargs = {
+            "question": question,
+            "conversation_context": conversation_context,
+        }
+        if user_id is not None:
+            kwargs["user_id"] = user_id
+        return self.rag_service.query(**kwargs)
 
     def get_document(self, document_id: str):
         return self.document_repository.get(document_id)

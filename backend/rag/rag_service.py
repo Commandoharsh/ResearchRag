@@ -66,7 +66,6 @@ class RAGService:
         start = time.perf_counter()
         results = reciprocal_rank_fusion(all_results, top_k=settings.RAG_TOP_K)
         metrics.fusion_ms = (time.perf_counter() - start) * 1000
-
         results = self.deduplicator.deduplicate(results)
         results = self.context_orderer.order(results)
 
@@ -77,7 +76,6 @@ class RAGService:
             )
         metrics.compression_ms = (time.perf_counter() - start) * 1000
         metrics.final_documents = len(results)
-
         context = self.context_builder.build(results)
         metrics.total_ms = (time.perf_counter() - total_start) * 1000
         self.last_metrics = metrics
@@ -97,11 +95,13 @@ class RAGService:
         user_id: str | None = None,
     ):
         total_start = time.perf_counter()
-        prepared = self.prepare(
-            question=question,
-            conversation_context=conversation_context,
-            user_id=user_id,
-        )
+        prepare_kwargs = {
+            "question": question,
+            "conversation_context": conversation_context,
+        }
+        if user_id is not None:
+            prepare_kwargs["user_id"] = user_id
+        prepared = self.prepare(**prepare_kwargs)
 
         generation_start = time.perf_counter()
         answer = self.answer_generator.generate(
@@ -116,7 +116,6 @@ class RAGService:
         metrics.generation_ms = generation_ms
         metrics.total_ms = (time.perf_counter() - total_start) * 1000
         self.last_metrics = metrics
-
         return {
             "question": prepared["question"],
             "rewritten_query": prepared["rewritten_query"],
