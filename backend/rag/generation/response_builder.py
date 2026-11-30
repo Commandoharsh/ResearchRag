@@ -1,44 +1,23 @@
-from backend.rag.generation.response import (
-    Citation,
-    RAGResponse,
-)
+from backend.rag.generation.response import Citation, RAGResponse
 
 
 class ResponseBuilder:
-
-    def build(
-        self,
-        answer: str,
-        results,
-        citation_ids: list[int]
-    ) -> RAGResponse:
-
+    def build(self, answer: str, results, citation_ids: list[int]) -> RAGResponse:
         citations = []
-
         for citation_id in citation_ids:
-
             index = citation_id - 1
-
             if index < 0 or index >= len(results):
                 continue
-
             result = results[index]
-
+            metadata = result.metadata or {}
             citations.append(
                 Citation(
-                    source=result.metadata.get(
-                        "source",
-                        "unknown"
-                    ),
-                    page=result.metadata.get(
-                        "page",
-                        "unknown"
-                    ),
-                    chunk_id=result.chunk_id
+                    source=metadata.get("source", "unknown"),
+                    page=str(metadata.get("page", "unknown")),
+                    chunk_id=result.chunk_id,
+                    source_id=citation_id,
+                    excerpt=(result.content or "")[:420],
+                    score=float(result.score or 0.0),
                 )
             )
-
-        return RAGResponse(
-            answer=answer,
-            citations=citations
-        )
+        return RAGResponse(answer=answer, citations=citations)

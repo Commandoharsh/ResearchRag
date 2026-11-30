@@ -3,45 +3,21 @@ from pydantic import BaseModel, Field
 
 from backend.api.dependencies import get_current_user
 from backend.database.database import Database
-from backend.database.conversation_repository import (
-    ConversationRepository,
-)
+from backend.database.conversation_repository import ConversationRepository
 
-router = APIRouter(
-    prefix="/conversations",
-    tags=["Conversations"],
-)
-
-
+router = APIRouter(prefix="/conversations", tags=["Conversations"])
 database = Database()
+repository = ConversationRepository(database)
 
-repository = ConversationRepository(
-    database
-)
-
-
-# ---------------------------------------------------------
-# Schemas
-# ---------------------------------------------------------
 
 class CreateConversationRequest(BaseModel):
-    title: str = Field(
-        default="New Conversation",
-        max_length=200,
-    )
+    title: str = Field(default="New Conversation", max_length=200)
 
 
 class AddMessageRequest(BaseModel):
     role: str
-    content: str = Field(
-        min_length=1,
-        max_length=100000,
-    )
+    content: str = Field(min_length=1, max_length=100000)
 
-
-# ---------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------
 
 def serialize_conversation(conversation):
     return {
@@ -60,116 +36,41 @@ def serialize_message(message):
         "role": message.role,
         "content": message.content,
         "created_at": message.created_at,
+        "citations": message.citations or [],
     }
 
-
-# ---------------------------------------------------------
-# Create conversation
-# ---------------------------------------------------------
 
 @router.post("")
-def create_conversation(
-    request: CreateConversationRequest,
-    current_user=Depends(get_current_user),
-):
-    conversation = repository.create(
-        user_id=current_user.id,
-        title=request.title,
-    )
+def create_conversation(request: CreateConversationRequest, current_user=Depends(get_current_user)):
+    conversation = repository.create(user_id=current_user.id, title=request.title)
+    return {"conversation": serialize_conversation(conversation)}
 
-    return {
-        "conversation": serialize_conversation(
-            conversation
-        )
-    }
-
-
-# ---------------------------------------------------------
-# List user's conversations
-# ---------------------------------------------------------
 
 @router.get("")
-def list_conversations(
-    current_user=Depends(get_current_user),
-):
-    conversations = repository.list_for_user(
-        current_user.id
-    )
+def list_conversations(current_user=Depends(get_current_user)):
+    conversations = repository.list_for_user(current_user.id)
+    return {"conversations": [serialize_conversation(item) for item in conversations]}
 
-    return {
-        "conversations": [
-            serialize_conversation(
-                conversation
-            )
-            for conversation in conversations
-        ]
-    }
-
-
-# ---------------------------------------------------------
-# Get one conversation
-# ---------------------------------------------------------
 
 @router.get("/{conversation_id}")
-def get_conversation(
-    conversation_id: str,
-    current_user=Depends(get_current_user),
-):
-    conversation = repository.get_for_user(
-        conversation_id,
-        current_user.id,
-    )
-
+def get_conversation(conversation_id: str, current_user=Depends(get_current_user)):
+    conversation = repository.get_for_user(conversation_id, current_user.id)
     if conversation is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Conversation not found.",
-        )
-
-    messages = repository.get_messages(
-        conversation_id
-    )
-
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    messages = repository.get_messages(conversation_id)
     return {
-        "conversation": serialize_conversation(
-            conversation
-        ),
-        "messages": [
-            serialize_message(message)
-            for message in messages
-        ],
+        "conversation": serialize_conversation(conversation),
+        "messages": [serialize_message(message) for message in messages],
     }
 
-
-# ---------------------------------------------------------
-# Delete conversation
-# ---------------------------------------------------------
 
 @router.delete("/{conversation_id}")
-def delete_conversation(
-    conversation_id: str,
-    current_user=Depends(get_current_user),
-):
-    deleted = repository.delete_for_user(
-        conversation_id,
-        current_user.id,
-    )
-
+def delete_conversation(conversation_id: str, current_user=Depends(get_current_user)):
+    deleted = repository.delete_for_user(conversation_id, current_user.id)
     if not deleted:
-        raise HTTPException(
-            status_code=404,
-            detail="Conversation not found.",
-        )
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    return {"status": "deleted", "conversation_id": conversation_id}
 
-    return {
-        "status": "deleted",
-        "conversation_id": conversation_id,
-    }
-
-
-# ---------------------------------------------------------
-# Add message manually
-# ---------------------------------------------------------
 
 @router.post("/{conversation_id}/messages")
 def add_message(
@@ -177,68 +78,21 @@ def add_message(
     request: AddMessageRequest,
     current_user=Depends(get_current_user),
 ):
-    conversation = repository.get_for_user(
-        conversation_id,
-        current_user.id,
-    )
-
+    conversation = repository.get_for_user(conversation_id, current_user.id)
     if conversation is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Conversation not found.",
-        )
-
-    if request.role not in {
-        "user",
-        "assistant",
-        "system",
-    }:
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                "Invalid role. "
-                "Use user, assistant, or system."
-            ),
-        )
-
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    if request.role not in {"user", "assistant", "system"}:
+        raise HTTPException(status_code=400, detail="Invalid message role.")
     message = repository.add_message(
-        conversation_id=conversation_id,
-        role=request.role,
-        content=request.content,
+        conversation_id=conversation_id, role=request.role, content=request.content
     )
+    return {"message": serialize_message(message)}
 
-    return {
-        "message": serialize_message(message)
-    }
-
-
-# ---------------------------------------------------------
-# Get messages
-# ---------------------------------------------------------
 
 @router.get("/{conversation_id}/messages")
-def get_messages(
-    conversation_id: str,
-    current_user=Depends(get_current_user),
-):
-    conversation = repository.get_for_user(
-        conversation_id,
-        current_user.id,
-    )
-
+def get_messages(conversation_id: str, current_user=Depends(get_current_user)):
+    conversation = repository.get_for_user(conversation_id, current_user.id)
     if conversation is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Conversation not found.",
-        )
-
-    messages = repository.get_messages(
-        conversation_id
-    )
-
-    return {
-        "messages": [
-            serialize_message(message)
-            for message in messages
-        ]
-    }
+        raise HTTPException(status_code=404, detail="Conversation not found.")
+    messages = repository.get_messages(conversation_id)
+    return {"messages": [serialize_message(message) for message in messages]}
