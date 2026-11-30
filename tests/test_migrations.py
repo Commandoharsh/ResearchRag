@@ -12,15 +12,22 @@ def test_alembic_configuration_points_to_migrations():
     assert config.get_main_option("script_location") == "backend/database/migrations"
 
 
-def test_initial_schema_is_the_single_head_revision():
+def test_latest_schema_is_the_single_head_revision():
     config = Config(str(ROOT / "alembic.ini"))
     scripts = ScriptDirectory.from_config(config)
 
-    assert scripts.get_current_head() == "0001_initial_schema"
+    assert scripts.get_current_head() == "0003_message_citations"
 
-    revision = scripts.get_revision("0001_initial_schema")
-    assert revision is not None
-    assert revision.down_revision is None
+    initial = scripts.get_revision("0001_initial_schema")
+    ownership = scripts.get_revision("0002_document_ownership")
+    citations = scripts.get_revision("0003_message_citations")
+
+    assert initial is not None
+    assert initial.down_revision is None
+    assert ownership is not None
+    assert ownership.down_revision == "0001_initial_schema"
+    assert citations is not None
+    assert citations.down_revision == "0002_document_ownership"
 
 
 def test_postgres_schema_is_not_created_by_runtime_bootstrap():
