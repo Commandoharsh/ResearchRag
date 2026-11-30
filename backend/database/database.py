@@ -63,6 +63,7 @@ class Database:
 
     def _initialize(self):
         if self.is_postgres:
+            # PostgreSQL schema lifecycle is owned by Alembic migrations.
             return
         with self._connect() as connection:
             connection.execute(
