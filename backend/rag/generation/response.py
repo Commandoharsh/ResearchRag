@@ -6,6 +6,9 @@ class Citation:
     source: str
     page: str
     chunk_id: str
+    source_id: int = 0
+    excerpt: str = ""
+    score: float = 0.0
 
 
 @dataclass

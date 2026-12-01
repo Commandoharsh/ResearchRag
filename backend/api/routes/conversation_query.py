@@ -3,48 +3,25 @@ from pydantic import BaseModel, Field
 
 from backend.api.dependencies import get_current_user
 from backend.database.database import Database
-from backend.database.conversation_repository import (
-    ConversationRepository,
-)
+from backend.database.conversation_repository import ConversationRepository
 from backend.rag.application import create_rag_application
 
 
-router = APIRouter(
-    prefix="/conversations",
-    tags=["Conversation RAG"],
-)
-
-
+router = APIRouter(prefix="/conversations", tags=["Conversation RAG"])
 database = Database()
-
-conversation_repository = ConversationRepository(
-    database
-)
+conversation_repository = ConversationRepository(database)
 
 
 class ConversationQueryRequest(BaseModel):
-    question: str = Field(
-        min_length=1,
-        max_length=10000,
-    )
+    question: str = Field(min_length=1, max_length=10000)
 
 
-def build_conversation_context(
-    messages,
-):
+def build_conversation_context(messages):
     if not messages:
         return None
-
-    lines = []
-
-    for message in messages:
-        role = message.role.upper()
-
-        lines.append(
-            f"{role}: {message.content}"
-        )
-
-    return "\n".join(lines)
+    return "\n".join(
+        f"{message.role.upper()}: {message.content}" for message in messages
+    )
 
 
 @router.post("/{conversation_id}/query")
@@ -53,161 +30,66 @@ def query_conversation(
     request: ConversationQueryRequest,
     current_user=Depends(get_current_user),
 ):
-    # -----------------------------------------------------
-    # 1. Validate conversation ownership
-    # -----------------------------------------------------
-
     conversation = conversation_repository.get_for_user(
-        conversation_id,
-        current_user.id,
+        conversation_id, current_user.id
     )
-
     if conversation is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Conversation not found.",
-        )
+        raise HTTPException(status_code=404, detail="Conversation not found.")
 
     question = request.question.strip()
-
     if not question:
-        raise HTTPException(
-            status_code=400,
-            detail="Question cannot be empty.",
-        )
+        raise HTTPException(status_code=400, detail="Question cannot be empty.")
 
-    # -----------------------------------------------------
-    # 2. Retrieve recent conversation history
-    # -----------------------------------------------------
-
-    previous_messages = (
-        conversation_repository.get_recent_messages(
-            conversation_id=conversation_id,
-            limit=10,
-        )
+    previous_messages = conversation_repository.get_recent_messages(
+        conversation_id=conversation_id, limit=10
     )
-
-    conversation_context = (
-        build_conversation_context(
-            previous_messages
-        )
+    conversation_context = build_conversation_context(previous_messages)
+    user_message = conversation_repository.add_message(
+        conversation_id=conversation_id, role="user", content=question
     )
-
-    # -----------------------------------------------------
-    # 3. Save user's question
-    # -----------------------------------------------------
-
-    user_message = (
-        conversation_repository.add_message(
-            conversation_id=conversation_id,
-            role="user",
-            content=question,
-        )
-    )
-
-    # -----------------------------------------------------
-    # 4. Run ResearchRAG
-    # -----------------------------------------------------
 
     try:
-        application = create_rag_application()
-
-        result = application.query(
+        result = create_rag_application().query(
             question=question,
             conversation_context=conversation_context,
+            user_id=current_user.id,
         )
-
     except ValueError as exc:
-        raise HTTPException(
-            status_code=400,
-            detail=str(exc),
-        )
-
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     except Exception as exc:
-        print(
-            f"Conversation RAG error: {exc}"
-        )
+        raise HTTPException(status_code=500, detail="RAG query failed.") from exc
 
-        raise HTTPException(
-            status_code=500,
-            detail="RAG query failed.",
-        )
-
-    # -----------------------------------------------------
-    # 5. Extract answer
-    # -----------------------------------------------------
-
-    answer = result.get(
-        "answer",
-        "",
-    )
-
+    answer = result.get("answer", "")
     if not answer:
-        raise HTTPException(
-            status_code=500,
-            detail="RAG returned an empty answer.",
-        )
+        raise HTTPException(status_code=500, detail="RAG returned an empty answer.")
 
-    # -----------------------------------------------------
-    # 6. Save assistant answer
-    # -----------------------------------------------------
-
-    assistant_message = (
-        conversation_repository.add_message(
-            conversation_id=conversation_id,
-            role="assistant",
-            content=answer,
-        )
+    citations = [
+        {
+            "source_id": citation.source_id,
+            "source": citation.source,
+            "filename": citation.source,
+            "page": citation.page,
+            "chunk_id": citation.chunk_id,
+            "excerpt": citation.excerpt,
+            "score": citation.score,
+        }
+        for citation in result.get("citations", [])
+    ]
+    assistant_message = conversation_repository.add_message(
+        conversation_id=conversation_id,
+        role="assistant",
+        content=answer,
+        citations=citations,
     )
-
-    # -----------------------------------------------------
-    # 7. Prepare citations
-    # -----------------------------------------------------
-
-    citations = []
-
-    for item in result.get(
-        "results",
-        [],
-    ):
-        citations.append(
-            {
-                "chunk_id": item.chunk_id,
-                "source": item.metadata.get(
-                    "source",
-                    "unknown",
-                ),
-                "page": item.metadata.get(
-                    "page",
-                    "unknown",
-                ),
-            }
-        )
-
-    # -----------------------------------------------------
-    # 8. Return complete response
-    # -----------------------------------------------------
-
     return {
         "conversation_id": conversation_id,
         "question": question,
         "answer": answer,
-        "rewritten_query": result.get(
-            "rewritten_query"
-        ),
-        "queries": result.get(
-            "queries",
-            [],
-        ),
+        "rewritten_query": result.get("rewritten_query"),
+        "queries": result.get("queries", []),
         "citations": citations,
         "messages": {
-            "user": {
-                "id": user_message.id,
-                "role": user_message.role,
-            },
-            "assistant": {
-                "id": assistant_message.id,
-                "role": assistant_message.role,
-            },
+            "user": {"id": user_message.id, "role": user_message.role},
+            "assistant": {"id": assistant_message.id, "role": assistant_message.role},
         },
     }

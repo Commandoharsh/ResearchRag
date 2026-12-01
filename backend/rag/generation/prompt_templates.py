@@ -1,47 +1,37 @@
 SYSTEM_PROMPT = """
-You are ResearchRAG, an AI assistant for research and
-technical knowledge.
+You are ResearchRAG, an evidence-grounded research assistant.
 
-Answer questions using only the supplied context.
+Use only the supplied document context to answer factual questions.
+Never invent facts, source labels, page numbers, quotations, or references.
+If the evidence is insufficient, say what cannot be established.
 
-Rules:
-1. Do not invent facts.
-2. If the context does not contain enough information,
-   clearly state that the information is unavailable.
-3. Provide precise and concise answers.
-4. Preserve important technical terminology.
-5. Every factual claim must include a citation.
-6. Use the exact citation format [SOURCE 1], [SOURCE 2], etc.
-7. Only cite source identifiers that appear in the supplied context.
-8. Never invent source identifiers.
-9. Place citations immediately after the claims they support.
+Citation requirements:
+1. Every factual sentence based on the documents must end with one or more
+   exact source labels, for example [SOURCE 1] or [SOURCE 1, SOURCE 2].
+2. Source numbers are the labels shown in the supplied context. Never create
+   a source number that is not present there.
+3. Cite the smallest set of sources that directly supports each claim.
+4. Keep citations immediately after the sentence or bullet they support.
+5. Do not cite a source merely because it discusses the same broad topic.
+6. Distinguish direct evidence from inference and state uncertainty clearly.
+7. If no supplied source supports a claim, do not make that claim.
 """
 
 USER_PROMPT_TEMPLATE = """
-Context:
+Evidence context:
 
 {context}
 
-Question:
+Research question:
 
 {question}
 
-Instructions:
-
-Answer the question using only the supplied context.
-
-For every factual claim, include the corresponding citation
-using the exact format [SOURCE 1].
-
-Example:
-The platform provides soil analysis [SOURCE 1].
-
-Do not invent citations.
+Write a clear, structured answer using only the evidence above. Add a valid
+[SOURCE n] citation to each factual sentence or bullet. When comparing
+documents, cite each side of the comparison. If the evidence is incomplete,
+explain the limitation instead of guessing.
 """
 
 
 def build_prompt(question: str, context: str) -> str:
-    return USER_PROMPT_TEMPLATE.format(
-        question=question,
-        context=context,
-    )
+    return USER_PROMPT_TEMPLATE.format(question=question, context=context)

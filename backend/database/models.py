@@ -4,7 +4,6 @@ from datetime import datetime
 
 @dataclass
 class DocumentRecord:
-
     id: str
     filename: str
     file_path: str
@@ -15,3 +14,4 @@ class DocumentRecord:
     created_at: datetime
     updated_at: datetime
     error_message: str | None = None
+    user_id: str | None = None

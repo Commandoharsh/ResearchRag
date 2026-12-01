@@ -12,5 +12,6 @@ class Chunk:
         source = self.metadata.get("source", "unknown")
         page = self.metadata.get("page", "unknown")
         index = self.metadata.get("chunk_index", "0")
-
-        return f"{source}_{page}_{index}"
+        document_id = self.metadata.get("document_id")
+        prefix = f"{document_id}_" if document_id else ""
+        return f"{prefix}{source}_{page}_{index}"
