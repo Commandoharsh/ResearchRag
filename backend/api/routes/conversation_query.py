@@ -20,7 +20,7 @@ class ConversationQueryRequest(BaseModel):
 def build_conversation_context(messages):
     if not messages:
         return None
-    return "\\n".join(f"{message.role.upper()}: {message.content}" for message in messages)
+    return chr(10).join(f"{message.role.upper()}: {message.content}" for message in messages)
 
 
 @router.post("/{conversation_id}/query")
