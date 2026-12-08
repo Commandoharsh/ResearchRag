@@ -98,7 +98,7 @@ function Documents({ workspaceId }) {
 
     async function handleDelete(document) {
         const confirmed = window.confirm(
-            `Delete "${document.filename}"? This permanently removes the uploaded PDF and its indexed chunks from your knowledge base.`
+            `Delete "${document.filename}"? This permanently removes the uploaded file and its indexed chunks from your knowledge base.`
         );
         if (!confirmed || deletingId) return;
 
