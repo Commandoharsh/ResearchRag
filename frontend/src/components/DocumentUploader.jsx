@@ -101,7 +101,7 @@ function DocumentUploader({
 
             const uploadedFileName = file.name;
 
-            const uploadResult = await uploadDocument(file, (percentage) => {
+            const uploadResult = await uploadDocument(file, workspaceId, (percentage) => {
                 setProgress(percentage);
             });
 
@@ -165,21 +165,21 @@ function DocumentUploader({
                     <h3>Upload Research Document</h3>
 
                     <p>
-                        Drag and drop your PDF here, or{" "}
+                        Drag and drop a file here, or{" "}
                         <span className="upload-browse">
                             browse files
                         </span>
                     </p>
 
                     <span className="upload-hint">
-                        PDF format · Maximum file size 25 MB
+                        PDF, DOCX, TXT, MD, CSV, XLSX or PPTX · Maximum 25 MB
                     </span>
                 </div>
 
                 <input
                     ref={inputRef}
                     type="file"
-                    accept=".pdf,application/pdf"
+                    accept=".pdf,.docx,.txt,.md,.csv,.xlsx,.pptx"
                     onChange={handleFileChange}
                     disabled={uploading}
                     hidden
@@ -216,7 +216,7 @@ function DocumentUploader({
             {uploading && (
                 <div className="upload-progress-container">
                     <div className="upload-progress-label">
-                        <span>Uploading PDF...</span>
+                        <span>Uploading file...</span>
                         <strong>{progress}%</strong>
                     </div>
 
@@ -242,7 +242,7 @@ function DocumentUploader({
                     onClick={handleUpload}
                     disabled={uploading}
                 >
-                    {uploading ? "Uploading..." : "Upload PDF"}
+                    {uploading ? "Uploading..." : "Upload file"}
                 </button>
             )}
 
