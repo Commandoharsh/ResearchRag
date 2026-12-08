@@ -34,7 +34,8 @@ def list_documents(workspace_id: str | None = Query(None), current_user=Depends(
 
 
 @router.get("/{document_id}")
-def get_document(document_id: str, workspace_id: str = Query(...), current_user=Depends(get_current_user)):
+def get_document(document_id: str, workspace_id: str | None = Query(None), current_user=Depends(get_current_user)):
+    workspace_id = workspace_id or workspaces.ensure_default(current_user.id)["id"]
     _validate_workspace(workspace_id, current_user.id)
     document = create_rag_application().document_repository.get_for_user(document_id, current_user.id, workspace_id)
     if document is None:
