@@ -62,7 +62,7 @@ function StatCard({ title, value, icon: Icon, description }) {
     );
 }
 
-function Documents() {
+function Documents({ workspaceId }) {
     const [documents, setDocuments] = useState([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -75,7 +75,7 @@ function Documents() {
         try {
             if (showLoading) setLoading(true);
             setError("");
-            const data = await getDocuments();
+            if (!workspaceId) { setDocuments([]); return; }\n            const data = await getDocuments(workspaceId);
             setDocuments(Array.isArray(data) ? data : data.documents || []);
         } catch (err) {
             console.error(err);
@@ -85,7 +85,7 @@ function Documents() {
         }
     }
 
-    useEffect(() => { loadDocuments(); }, []);
+    useEffect(() => { loadDocuments(); }, [workspaceId]);
 
     useEffect(() => {
         const hasPending = documents.some(
@@ -106,7 +106,7 @@ function Documents() {
             setDeletingId(document.id);
             setError("");
             setNotice("");
-            await deleteDocument(document.id);
+            await deleteDocument(document.id, workspaceId);
             setDocuments((current) => current.filter((item) => item.id !== document.id));
             setNotice(`"${document.filename}" was deleted successfully.`);
         } catch (err) {
@@ -147,7 +147,7 @@ function Documents() {
             <div className="documents-header">
                 <div>
                     <div className="documents-eyebrow"><ShieldCheck size={15} /> PRIVATE WORKSPACE</div>
-                    <h1>Your research library</h1>
+                    <h1>Your workspace library</h1>
                     <p>Upload, monitor, search, and manage the documents in your knowledge base.</p>
                 </div>
                 <button className="refresh-button" onClick={() => loadDocuments()} disabled={loading}>
@@ -163,7 +163,7 @@ function Documents() {
                 <StatCard title="Indexed chunks" value={statistics.chunks} icon={Database} description="Searchable passages" />
             </div>
 
-            <DocumentUploader onUploaded={() => loadDocuments(false)} />
+            <DocumentUploader workspaceId={workspaceId} onUploaded={() => loadDocuments(false)} />
 
             {error && <div className="document-feedback error" role="alert">{error}</div>}
             {notice && <div className="document-feedback success" role="status">{notice}</div>}
@@ -205,7 +205,7 @@ function Documents() {
                         <div className="documents-empty-icon"><FileText size={28} /></div>
                         <h3>{documents.length === 0 ? "Your library is empty" : "No matching documents"}</h3>
                         <p>{documents.length === 0
-                            ? "Upload a PDF above to start asking questions about your research."
+                            ? "Upload a supported file above to start asking questions in this workspace."
                             : "Try another filename or status filter."}</p>
                     </div>
                 ) : (
