@@ -11,7 +11,8 @@ workspaces = WorkspaceRepository(Database())
 
 
 @router.post("")
-async def query_rag(request: QueryRequest, workspace_id: str | None = Query(None), current_user=Depends(get_current_user)):\n    workspace_id = workspace_id or workspaces.ensure_default(current_user.id)["id"]
+async def query_rag(request: QueryRequest, workspace_id: str | None = Query(None), current_user=Depends(get_current_user)):
+    workspace_id = workspace_id or workspaces.ensure_default(current_user.id)["id"]
     if workspaces.get_for_user(workspace_id, current_user.id) is None:
         raise HTTPException(status_code=404, detail="Workspace not found.")
     try:
