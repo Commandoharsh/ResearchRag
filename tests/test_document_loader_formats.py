@@ -36,3 +36,39 @@ def test_loader_rejects_unsupported_extension(tmp_path):
         assert "Unsupported file format" in str(exc)
     else:
         raise AssertionError("Unsupported files must be rejected.")
+
+
+def test_office_formats_are_extracted(tmp_path):
+    from docx import Document as WordDocument
+    from openpyxl import Workbook
+    from pptx import Presentation
+    from pptx.util import Inches
+
+    word_path = tmp_path / "report.docx"
+    word = WordDocument()
+    word.add_paragraph("Quarterly research summary")
+    word.save(word_path)
+
+    excel_path = tmp_path / "metrics.xlsx"
+    workbook = Workbook()
+    sheet = workbook.active
+    sheet.title = "Metrics"
+    sheet.append(["Metric", "Score"])
+    sheet.append(["Recall", 0.91])
+    workbook.save(excel_path)
+
+    slides_path = tmp_path / "briefing.pptx"
+    presentation = Presentation()
+    slide = presentation.slides.add_slide(presentation.slide_layouts[6])
+    box = slide.shapes.add_textbox(Inches(1), Inches(1), Inches(5), Inches(1))
+    box.text_frame.text = "Workspace presentation"
+    presentation.save(slides_path)
+
+    loader = DocumentLoader()
+    word_docs = loader.load(str(word_path))
+    excel_docs = loader.load(str(excel_path))
+    slide_docs = loader.load(str(slides_path))
+
+    assert any("Quarterly research summary" in item.content for item in word_docs)
+    assert any("Recall" in item.content for item in excel_docs)
+    assert any("Workspace presentation" in item.content for item in slide_docs)
