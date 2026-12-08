@@ -44,7 +44,7 @@ def get_document(document_id: str, workspace_id: str | None = Query(None), curre
 
 
 @router.delete("/{document_id}")
-def delete_document(document_id: str, workspace_id: str = Query(...), current_user=Depends(get_current_user)):
+def delete_document(document_id: str, workspace_id: str | None = Query(None), current_user=Depends(get_current_user)):
     _validate_workspace(workspace_id, current_user.id)
     app = create_rag_application()
     document = app.document_repository.get_for_user(document_id, current_user.id, workspace_id)
