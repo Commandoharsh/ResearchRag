@@ -69,10 +69,12 @@ class RAGService:
 
     def query(self, question, conversation_context=None, user_id=None, workspace_id=None):
         total_start = time.perf_counter()
-        prepared = self.prepare(
-            question=question, conversation_context=conversation_context,
-            user_id=user_id, workspace_id=workspace_id,
-        )
+        prepare_kwargs = {"question": question, "conversation_context": conversation_context}
+        if user_id is not None:
+            prepare_kwargs["user_id"] = user_id
+        if workspace_id is not None:
+            prepare_kwargs["workspace_id"] = workspace_id
+        prepared = self.prepare(**prepare_kwargs)
         generation_start = time.perf_counter()
         answer = self.answer_generator.generate(
             question=prepared["question"], context=prepared["context"]
