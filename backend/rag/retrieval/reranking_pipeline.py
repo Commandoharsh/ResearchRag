@@ -3,20 +3,10 @@ class RerankingPipeline:
         self.retriever = retriever
         self.reranker = reranker
 
-    def retrieve(
-        self,
-        query: str,
-        retrieval_k: int = 20,
-        final_k: int = 5,
-        top_k: int | None = None,
-        user_id: str | None = None,
-    ):
+    def retrieve(self, query, retrieval_k=20, final_k=5, top_k=None, user_id=None, workspace_id=None):
         if top_k is not None:
             final_k = top_k
-        if user_id is None:
-            candidates = self.retriever.retrieve(query, top_k=retrieval_k)
-        else:
-            candidates = self.retriever.retrieve(
-                query, top_k=retrieval_k, user_id=user_id
-            )
+        candidates = self.retriever.retrieve(
+            query, top_k=retrieval_k, user_id=user_id, workspace_id=workspace_id
+        )
         return self.reranker.rerank(query, candidates, top_k=final_k)
