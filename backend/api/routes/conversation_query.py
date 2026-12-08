@@ -1,13 +1,15 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from backend.api.dependencies import get_current_user
 from backend.database.database import Database
 from backend.database.conversation_repository import ConversationRepository
+from backend.database.workspace_repository import WorkspaceRepository
 from backend.rag.application import create_rag_application
 
 router = APIRouter(prefix="/conversations", tags=["Conversation RAG"])
 conversation_repository = ConversationRepository(Database())
+workspaces = WorkspaceRepository(Database())
 
 
 class ConversationQueryRequest(BaseModel):
@@ -17,7 +19,8 @@ class ConversationQueryRequest(BaseModel):
 def build_conversation_context(messages):
     if not messages:
         return None
-    return "\n".join(f"{message.role.upper()}: {message.content}" for message in messages)
+    return "
+".join(f"{message.role.upper()}: {message.content}" for message in messages)
 
 
 @router.post("/{conversation_id}/query")
