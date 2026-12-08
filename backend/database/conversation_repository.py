@@ -30,11 +30,14 @@ class ConversationRepository:
             row = connection.execute("SELECT * FROM conversations WHERE id = ?", (conversation_id,)).fetchone()
         return self._conversation_from_row(row) if row else None
 
-    def get_for_user(self, conversation_id, user_id):
+    def get_for_user(self, conversation_id, user_id, workspace_id=None):
+        sql = "SELECT * FROM conversations WHERE id = ? AND user_id = ?"
+        params = [conversation_id, user_id]
+        if workspace_id is not None:
+            sql += " AND workspace_id = ?"
+            params.append(workspace_id)
         with self.database._connect() as connection:
-            row = connection.execute(
-                "SELECT * FROM conversations WHERE id = ? AND user_id = ?", (conversation_id, user_id)
-            ).fetchone()
+            row = connection.execute(sql, tuple(params)).fetchone()
         return self._conversation_from_row(row) if row else None
 
     def list_for_user(self, user_id, workspace_id=None):
@@ -48,11 +51,14 @@ class ConversationRepository:
             rows = connection.execute(sql, tuple(params)).fetchall()
         return [self._conversation_from_row(row) for row in rows]
 
-    def delete_for_user(self, conversation_id, user_id):
+    def delete_for_user(self, conversation_id, user_id, workspace_id=None):
         with self.database._connect() as connection:
-            row = connection.execute(
-                "SELECT id FROM conversations WHERE id = ? AND user_id = ?", (conversation_id, user_id)
-            ).fetchone()
+            sql = "SELECT id FROM conversations WHERE id = ? AND user_id = ?"
+            params = [conversation_id, user_id]
+            if workspace_id is not None:
+                sql += " AND workspace_id = ?"
+                params.append(workspace_id)
+            row = connection.execute(sql, tuple(params)).fetchone()
             if row is None:
                 return False
             connection.execute("DELETE FROM messages WHERE conversation_id = ?", (conversation_id,))
