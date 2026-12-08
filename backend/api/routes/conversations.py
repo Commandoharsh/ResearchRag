@@ -22,6 +22,13 @@ class AddMessageRequest(BaseModel):
     content: str = Field(min_length=1, max_length=100000)
 
 
+def _active_workspace(workspace_id, user_id):
+    selected = workspace_id or workspaces.ensure_default(user_id)["id"]
+    if workspaces.get_for_user(selected, user_id) is None:
+        raise HTTPException(status_code=404, detail="Workspace not found.")
+    return selected
+
+
 def serialize_conversation(item):
     return {"id": item.id, "user_id": item.user_id, "title": item.title,
             "workspace_id": item.workspace_id, "created_at": item.created_at,
@@ -35,40 +42,43 @@ def serialize_message(item):
 
 @router.post("")
 def create_conversation(request: CreateConversationRequest, current_user=Depends(get_current_user)):
-    workspace_id = request.workspace_id or workspaces.ensure_default(current_user.id)["id"]
-    if workspaces.get_for_user(workspace_id, current_user.id) is None:
-        raise HTTPException(status_code=404, detail="Workspace not found.")
+    workspace_id = _active_workspace(request.workspace_id, current_user.id)
     item = repository.create(current_user.id, request.title, workspace_id)
     return {"conversation": serialize_conversation(item)}
 
 
 @router.get("")
 def list_conversations(workspace_id: str | None = Query(None), current_user=Depends(get_current_user)):
-    workspace_id = workspace_id or workspaces.ensure_default(current_user.id)["id"]
-    if workspaces.get_for_user(workspace_id, current_user.id) is None:
-        raise HTTPException(status_code=404, detail="Workspace not found.")
-    return {"conversations": [serialize_conversation(x) for x in repository.list_for_user(current_user.id, workspace_id)]}
+    selected = _active_workspace(workspace_id, current_user.id)
+    items = repository.list_for_user(current_user.id, selected)
+    return {"conversations": [serialize_conversation(item) for item in items]}
 
 
 @router.get("/{conversation_id}")
-def get_conversation(conversation_id: str, current_user=Depends(get_current_user)):
-    item = repository.get_for_user(conversation_id, current_user.id)
+def get_conversation(conversation_id: str, workspace_id: str | None = Query(None),
+                     current_user=Depends(get_current_user)):
+    selected = _active_workspace(workspace_id, current_user.id)
+    item = repository.get_for_user(conversation_id, current_user.id, selected)
     if item is None:
         raise HTTPException(status_code=404, detail="Conversation not found.")
     return {"conversation": serialize_conversation(item),
-            "messages": [serialize_message(x) for x in repository.get_messages(conversation_id)]}
+            "messages": [serialize_message(message) for message in repository.get_messages(conversation_id)]}
 
 
 @router.delete("/{conversation_id}")
-def delete_conversation(conversation_id: str, current_user=Depends(get_current_user)):
-    if not repository.delete_for_user(conversation_id, current_user.id):
+def delete_conversation(conversation_id: str, workspace_id: str | None = Query(None),
+                        current_user=Depends(get_current_user)):
+    selected = _active_workspace(workspace_id, current_user.id)
+    if not repository.delete_for_user(conversation_id, current_user.id, selected):
         raise HTTPException(status_code=404, detail="Conversation not found.")
     return {"status": "deleted", "conversation_id": conversation_id}
 
 
 @router.post("/{conversation_id}/messages")
-def add_message(conversation_id: str, request: AddMessageRequest, current_user=Depends(get_current_user)):
-    if repository.get_for_user(conversation_id, current_user.id) is None:
+def add_message(conversation_id: str, request: AddMessageRequest,
+                workspace_id: str | None = Query(None), current_user=Depends(get_current_user)):
+    selected = _active_workspace(workspace_id, current_user.id)
+    if repository.get_for_user(conversation_id, current_user.id, selected) is None:
         raise HTTPException(status_code=404, detail="Conversation not found.")
     if request.role not in {"user", "assistant", "system"}:
         raise HTTPException(status_code=400, detail="Invalid message role.")
@@ -78,7 +88,9 @@ def add_message(conversation_id: str, request: AddMessageRequest, current_user=D
 
 
 @router.get("/{conversation_id}/messages")
-def get_messages(conversation_id: str, current_user=Depends(get_current_user)):
-    if repository.get_for_user(conversation_id, current_user.id) is None:
+def get_messages(conversation_id: str, workspace_id: str | None = Query(None),
+                 current_user=Depends(get_current_user)):
+    selected = _active_workspace(workspace_id, current_user.id)
+    if repository.get_for_user(conversation_id, current_user.id, selected) is None:
         raise HTTPException(status_code=404, detail="Conversation not found.")
-    return {"messages": [serialize_message(x) for x in repository.get_messages(conversation_id)]}
+    return {"messages": [serialize_message(message) for message in repository.get_messages(conversation_id)]}
