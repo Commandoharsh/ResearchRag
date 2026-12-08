@@ -11,10 +11,13 @@ class SemanticRetriever:
     def retrieve(self, query, top_k=5, user_id=None, workspace_id=None):
         if not query.strip():
             raise ValueError("Query cannot be empty.")
-        query_embedding = self.embedding_model.encode_single(query)
-        results = self.vector_store.search(
-            query_embedding, limit=top_k, user_id=user_id, workspace_id=workspace_id
-        )
+        embedding = self.embedding_model.encode_single(query)
+        if user_id is None and workspace_id is None:
+            results = self.vector_store.search(embedding, limit=top_k)
+        else:
+            results = self.vector_store.search(
+                embedding, limit=top_k, user_id=user_id, workspace_id=workspace_id
+            )
         formatted = []
         for result in results:
             payload = result.payload or {}
