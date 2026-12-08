@@ -61,7 +61,7 @@ function Chat({ user, onLogout }) {
         }
         try {
             setLoading(true);
-            const data = await getConversation(id);
+            const data = await getConversation(id, workspaceId);
             if (data.conversation?.workspace_id !== workspaceId) {
                 throw new Error("This conversation belongs to another workspace.");
             }
@@ -100,7 +100,7 @@ function Chat({ user, onLogout }) {
             setMessages((items) => [...items, {
                 id: `user-${Date.now()}`, role: "user", content: question.trim(), citations: [],
             }]);
-            const result = await queryConversation(activeId, question.trim());
+            const result = await queryConversation(activeId, question.trim(), workspaceId);
             setMessages((items) => [...items, {
                 id: result.messages?.assistant?.id || `assistant-${Date.now()}`,
                 role: "assistant", content: result.answer || "ResearchRAG did not return an answer.",
