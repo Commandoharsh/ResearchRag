@@ -41,7 +41,7 @@ function Sidebar({ activeConversationId, workspaceId, workspaces, workspaceLoadi
         event.stopPropagation();
         if (!window.confirm("Delete this conversation and its messages?")) return;
         try {
-            await deleteConversation(id);
+            await deleteConversation(id, workspaceId);
             setConversations((items) => items.filter((item) => item.id !== id));
             if (activeConversationId === id) onConversationSelect(null);
         } catch (err) { setError(err.response?.data?.detail || "Could not delete conversation."); }
