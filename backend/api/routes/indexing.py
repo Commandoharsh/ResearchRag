@@ -21,7 +21,7 @@ workspaces = WorkspaceRepository(Database())
 @router.post("/pdf", status_code=status.HTTP_202_ACCEPTED, include_in_schema=False)
 async def index_file(
     file: UploadFile = File(...),
-    workspace_id: str = Form(...),
+    workspace_id: str | None = Form(default=None),
     current_user=Depends(get_current_user),
 ):
     if not file.filename:
@@ -30,7 +30,7 @@ async def index_file(
     extension = Path(safe_filename).suffix.lower()
     if extension not in ALLOWED_EXTENSIONS:
         raise HTTPException(status_code=400, detail="Supported formats: PDF, DOCX, TXT, MD, CSV, XLSX and PPTX.")
-    if workspaces.get_for_user(workspace_id, current_user.id) is None:
+    workspace_id = workspace_id or workspaces.ensure_default(current_user.id)["id"]\n    if workspaces.get_for_user(workspace_id, current_user.id) is None:
         raise HTTPException(status_code=404, detail="Workspace not found.")
     total_size = 0
     storage_key = f"documents/{uuid4().hex}{extension}"
