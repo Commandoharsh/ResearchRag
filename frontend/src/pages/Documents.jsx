@@ -75,7 +75,8 @@ function Documents({ workspaceId }) {
         try {
             if (showLoading) setLoading(true);
             setError("");
-            if (!workspaceId) { setDocuments([]); return; }\n            const data = await getDocuments(workspaceId);
+            if (!workspaceId) { setDocuments([]); return; }
+            const data = await getDocuments(workspaceId);
             setDocuments(Array.isArray(data) ? data : data.documents || []);
         } catch (err) {
             console.error(err);
