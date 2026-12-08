@@ -26,7 +26,8 @@ def _validate_workspace(workspace_id, user_id):
 
 
 @router.get("")
-def list_documents(workspace_id: str | None = Query(None), current_user=Depends(get_current_user)):\n    workspace_id = workspace_id or workspaces.ensure_default(current_user.id)["id"]
+def list_documents(workspace_id: str | None = Query(None), current_user=Depends(get_current_user)):
+    workspace_id = workspace_id or workspaces.ensure_default(current_user.id)["id"]
     _validate_workspace(workspace_id, current_user.id)
     app = create_rag_application()
     return {"documents": [_serialize(item) for item in app.document_repository.list_for_user(current_user.id, workspace_id)]}
