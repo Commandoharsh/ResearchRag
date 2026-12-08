@@ -35,14 +35,16 @@ def serialize_message(item):
 
 @router.post("")
 def create_conversation(request: CreateConversationRequest, current_user=Depends(get_current_user)):
-    workspace_id = request.workspace_id or workspaces.ensure_default(current_user.id)["id"]\n    if workspaces.get_for_user(workspace_id, current_user.id) is None:
+    workspace_id = request.workspace_id or workspaces.ensure_default(current_user.id)["id"]
+    if workspaces.get_for_user(workspace_id, current_user.id) is None:
         raise HTTPException(status_code=404, detail="Workspace not found.")
     item = repository.create(current_user.id, request.title, workspace_id)
     return {"conversation": serialize_conversation(item)}
 
 
 @router.get("")
-def list_conversations(workspace_id: str | None = Query(None), current_user=Depends(get_current_user)):\n    workspace_id = workspace_id or workspaces.ensure_default(current_user.id)["id"]
+def list_conversations(workspace_id: str | None = Query(None), current_user=Depends(get_current_user)):
+    workspace_id = workspace_id or workspaces.ensure_default(current_user.id)["id"]
     if workspaces.get_for_user(workspace_id, current_user.id) is None:
         raise HTTPException(status_code=404, detail="Workspace not found.")
     return {"conversations": [serialize_conversation(x) for x in repository.list_for_user(current_user.id, workspace_id)]}
