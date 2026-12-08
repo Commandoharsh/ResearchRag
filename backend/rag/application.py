@@ -83,10 +83,12 @@ class RAGApplication:
 
     def query(self, question: str, conversation_context=None, user_id=None, workspace_id=None):
         self.state.refresh_bm25_if_changed()
-        return self.rag_service.query(
-            question=question, conversation_context=conversation_context,
-            user_id=user_id, workspace_id=workspace_id,
-        )
+        kwargs = {"question": question, "conversation_context": conversation_context}
+        if user_id is not None:
+            kwargs["user_id"] = user_id
+        if workspace_id is not None:
+            kwargs["workspace_id"] = workspace_id
+        return self.rag_service.query(**kwargs)
 
     def get_document(self, document_id):
         return self.document_repository.get(document_id)
