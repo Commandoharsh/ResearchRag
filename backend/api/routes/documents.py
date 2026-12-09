@@ -4,10 +4,12 @@ from backend.api.dependencies import get_current_user
 from backend.database.database import Database
 from backend.database.workspace_repository import WorkspaceRepository
 from backend.rag.application import create_rag_application
-from backend.storage.document_storage import get_document_storage
+from backend.worker.tasks import cleanup_document
+import logging
 
 router = APIRouter(prefix="/documents", tags=["Documents"])
 workspaces = WorkspaceRepository(Database())
+logger = logging.getLogger(__name__)
 
 
 def _serialize(document):
@@ -52,11 +54,12 @@ def delete_document(document_id: str, workspace_id: str | None = Query(None), cu
     if document is None:
         raise HTTPException(status_code=404, detail="Document not found.")
     try:
-        get_document_storage().delete_file(document.file_path)
-        app.state.vector_store.delete_by_document_id(document.id)
-        if not app.document_repository.delete_for_user(document.id, current_user.id):
+        if not app.document_repository.delete_for_user(document.id, current_user.id, workspace_id):
             raise RuntimeError("Document ownership changed during deletion.")
-        app.state.refresh_bm25_if_changed()
     except Exception as exc:
-        raise HTTPException(status_code=503, detail="Document could not be fully deleted. Please retry.") from exc
+        raise HTTPException(status_code=503, detail="Document database record could not be deleted. Please retry.") from exc
+    try:
+        cleanup_document.delay(document.id)
+    except Exception:
+        logger.exception("Failed to enqueue cleanup for deleted document %s", document.id)
     return {"deleted": True, "document_id": document.id}

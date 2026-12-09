@@ -1,4 +1,5 @@
 from datetime import datetime, timezone
+from uuid import uuid4
 
 from backend.database.models import DocumentRecord
 
@@ -9,6 +10,16 @@ class DocumentRepository:
 
     def create(self, document):
         with self.database._connect() as connection:
+            if not self.database.is_postgres:
+                connection.execute("BEGIN IMMEDIATE")
+            if document.workspace_id is not None:
+                row = connection.execute(
+                    ("SELECT id FROM workspaces WHERE id = ? AND user_id = ?" +
+                     (" FOR UPDATE" if self.database.is_postgres else "")),
+                    (document.workspace_id, document.user_id),
+                ).fetchone()
+                if row is None:
+                    raise ValueError("Invalid workspace for document.")
             connection.execute("""
                 INSERT INTO documents (
                     id, filename, file_path, file_type, file_size, status, chunk_count,
@@ -69,11 +80,31 @@ class DocumentRepository:
             connection.execute("DELETE FROM documents WHERE id = ?", (document_id,))
             connection.commit()
 
-    def delete_for_user(self, document_id, user_id):
+    def delete_for_user(self, document_id, user_id, workspace_id=None):
         with self.database._connect() as connection:
-            cursor = connection.execute(
-                "DELETE FROM documents WHERE id = ? AND user_id = ?", (document_id, user_id)
-            )
+            sql = "SELECT file_path FROM documents WHERE id = ? AND user_id = ?"
+            params = [document_id, user_id]
+            if workspace_id is not None:
+                sql += " AND workspace_id = ?"
+                params.append(workspace_id)
+            row = connection.execute(sql, tuple(params)).fetchone()
+            if row is None:
+                return False
+            delete_sql = "DELETE FROM documents WHERE id = ? AND user_id = ?"
+            delete_params = [document_id, user_id]
+            if workspace_id is not None:
+                delete_sql += " AND workspace_id = ?"
+                delete_params.append(workspace_id)
+            cursor = connection.execute(delete_sql, tuple(delete_params))
+            if cursor.rowcount > 0:
+                connection.execute("""
+                    INSERT INTO document_cleanup_jobs (
+                        id, document_id, file_path, status, attempt_count,
+                        error_message, created_at, updated_at
+                    ) VALUES (?, ?, ?, 'pending', 0, NULL, ?, ?)
+                """, (str(uuid4()), document_id, row["file_path"],
+                      datetime.now(timezone.utc).isoformat(),
+                      datetime.now(timezone.utc).isoformat()))
             connection.commit()
             return cursor.rowcount > 0
 

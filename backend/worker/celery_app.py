@@ -30,4 +30,10 @@ celery_app.conf.update(
     broker_connection_retry_on_startup=True,
     worker_hijack_root_logger=False,
     result_expires=3600,
+    beat_schedule={
+        "drain-document-cleanup-outbox": {
+            "task": "researchrag.cleanup_document_outbox",
+            "schedule": 60.0,
+        },
+    },
 )

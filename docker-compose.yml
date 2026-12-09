@@ -99,6 +99,33 @@ services:
         condition: service_started
     restart: unless-stopped
 
+  cleanup-beat:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: researchrag-cleanup-beat
+    env_file:
+      - .env
+    environment:
+      REDIS_URL: redis://redis:6379/0
+      DATA_DIR: /app/data
+      LOCAL_STORAGE_DIR: /app/data/objects
+      QDRANT_URL: ${QDRANT_URL:-http://qdrant:6333}
+      QDRANT_API_KEY: ${QDRANT_API_KEY:-}
+      HF_HOME: /app/.cache/huggingface
+    command:
+      - sh
+      - -c
+      - "exec celery -A backend.worker.celery_app:celery_app beat --loglevel=INFO"
+    volumes:
+      - researchrag_data:/app/data
+    depends_on:
+      redis:
+        condition: service_healthy
+      qdrant:
+        condition: service_started
+    restart: unless-stopped
+
   frontend:
     build:
       context: ./frontend

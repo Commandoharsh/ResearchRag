@@ -212,6 +212,46 @@ runner](README_BENCHMARK_RUNNER.md)
     settings, retrieval parameters, and dataset version alongside
     benchmark results.
 
+## Reliability and deletion lifecycle
+
+Streaming responses use the configured LLM provider through
+`RAGApplication.answer_generator.llm` (also exposed as `RAGApplication.llm`
+for compatibility). Ollama and Gemini providers both support streaming.
+Provider and connection failures are represented as sanitized stream error
+events.
+
+Document deletion is database-first. The document row and a
+`document_cleanup_jobs` outbox record are committed together. A Celery
+cleanup task then removes Qdrant vectors and object storage; failures remain
+in the outbox and are retried with bounded attempts. Cleanup is idempotent,
+so repeated jobs do not require the original database record.
+
+Workspace deletion runs under a transaction lock and verifies ownership plus
+remaining documents and conversations before deleting. SQLite uses an
+immediate transaction; PostgreSQL locks the workspace row and can enforce
+workspace foreign keys with `ON DELETE RESTRICT`. Workspace and resource
+creation reject invalid workspace references.
+
+The BM25 retriever uses an atomic snapshot plus a content and metadata
+fingerprint. The index rebuilds whenever chunk IDs, content, document IDs,
+or metadata change, including same-chunk-count replacements and deletions.
+
+Unexpected registration failures are logged server-side and return only a
+fixed generic HTTP 500 detail. Validation and duplicate-email errors remain
+client-facing.
+
+Alembic migration `0005_cleanup_workspace` adds the cleanup outbox table
+and PostgreSQL workspace foreign-key constraints. Existing SQLite databases
+use application-level workspace validation because SQLite cannot alter those
+foreign-key constraints in place. Run PostgreSQL migrations explicitly:
+
+```bash
+alembic upgrade head
+```
+
+Do not run migrations against an SQLite `DATABASE_URL`; the normal SQLite
+database lifecycle initializes the outbox table automatically.
+
 ## Running tests
 
 Run the complete test suite from the repository root:

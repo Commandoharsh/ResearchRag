@@ -17,6 +17,16 @@ class ConversationRepository:
             created_at=now, updated_at=now, workspace_id=workspace_id,
         )
         with self.database._connect() as connection:
+            if not self.database.is_postgres:
+                connection.execute("BEGIN IMMEDIATE")
+            if workspace_id is not None:
+                row = connection.execute(
+                    ("SELECT id FROM workspaces WHERE id = ? AND user_id = ?" +
+                     (" FOR UPDATE" if self.database.is_postgres else "")),
+                    (workspace_id, user_id),
+                ).fetchone()
+                if row is None:
+                    raise ValueError("Invalid workspace for conversation.")
             connection.execute(
                 "INSERT INTO conversations (id, user_id, title, created_at, updated_at, workspace_id) VALUES (?, ?, ?, ?, ?, ?)",
                 (item.id, item.user_id, item.title, item.created_at.isoformat(),

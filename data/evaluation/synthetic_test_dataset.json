@@ -1,0 +1,59 @@
+{
+    "cases": [
+        {
+            "id": "SYN001",
+            "question": "What is the primary function of a Retrieval-Augmented Generation (RAG) system?",
+            "relevant_chunks": [
+                "SYNTHETIC_TEST_CHUNK_001"
+            ],
+            "reference_answer": "A RAG system retrieves relevant information from an external knowledge source and supplies it as context to a language model.",
+            "expected_sources": [],
+            "category": "factual",
+            "answerable": true
+        },
+        {
+            "id": "SYN002",
+            "question": "What are typical RAG components?",
+            "relevant_chunks": [
+                "SYNTHETIC_TEST_CHUNK_001"
+            ],
+            "reference_answer": "Typical RAG components include document ingestion, text chunking, embedding generation, vector databases, retrieval, reranking and answer generation.",
+            "expected_sources": [],
+            "category": "factual",
+            "answerable": true
+        },
+        {
+            "id": "SYN003",
+            "question": "How does a RAG system allow language models to generate answers?",
+            "relevant_chunks": [
+                "SYNTHETIC_TEST_CHUNK_001"
+            ],
+            "reference_answer": "A RAG system supplies retrieved information as context to a language model, allowing it to generate answers grounded in the retrieved information.",
+            "expected_sources": [],
+            "category": "factual",
+            "answerable": true
+        },
+        {
+            "id": "SYN004",
+            "question": "What is the purpose of vector databases in a RAG system?",
+            "relevant_chunks": [
+                "SYNTHETIC_TEST_CHUNK_001"
+            ],
+            "reference_answer": "The purpose of vector databases in a RAG system is not explicitly stated in the evidence.",
+            "expected_sources": [],
+            "category": "factual",
+            "answerable": true
+        },
+        {
+            "id": "SYN005",
+            "question": "What is the relationship between information retrieval and generative language models in a RAG system?",
+            "relevant_chunks": [
+                "SYNTHETIC_TEST_CHUNK_001"
+            ],
+            "reference_answer": "Information retrieval and generative language models are combined in a RAG system to allow language models to generate answers grounded in retrieved information.",
+            "expected_sources": [],
+            "category": "factual",
+            "answerable": true
+        }
+    ]
+}

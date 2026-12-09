@@ -35,6 +35,7 @@ class RAGApplication:
             retriever=self.hybrid_retriever, reranker=Reranker()
         )
         self.answer_generator = AnswerGenerator(llm=create_llm_provider())
+        self.llm = self.answer_generator.llm
         self.rag_service = RAGService(
             retriever=self.reranking_pipeline, answer_generator=self.answer_generator
         )

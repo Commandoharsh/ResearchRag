@@ -31,7 +31,18 @@ async def stream_query(
     prompt = build_prompt(question=prepared["question"], context=prepared["context"])
 
     def generate():
-        for token in application.llm.stream(prompt=prompt, system_prompt=SYSTEM_PROMPT):
-            yield token
+        try:
+            llm = getattr(application, "llm", None) or application.answer_generator.llm
+            if llm is None:
+                raise RuntimeError("LLM provider is not configured.")
+            emitted = False
+            for token in llm.stream(prompt=prompt, system_prompt=SYSTEM_PROMPT):
+                if token:
+                    emitted = True
+                    yield token
+            if not emitted:
+                yield "The model returned an empty response."
+        except Exception as exc:
+            yield "[ERROR] Streaming provider failed."
 
     return StreamingResponse(generate(), media_type="text/plain")

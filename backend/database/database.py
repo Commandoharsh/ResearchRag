@@ -111,6 +111,18 @@ class Database:
                     FOREIGN KEY(conversation_id) REFERENCES conversations(id)
                 )
             """)
+            connection.execute("""
+                CREATE TABLE IF NOT EXISTS document_cleanup_jobs (
+                    id TEXT PRIMARY KEY,
+                    document_id TEXT NOT NULL,
+                    file_path TEXT NOT NULL,
+                    status TEXT NOT NULL DEFAULT 'pending',
+                    attempt_count INTEGER NOT NULL DEFAULT 0,
+                    error_message TEXT,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL
+                )
+            """)
             message_cols = {row["name"] for row in connection.execute("PRAGMA table_info(messages)").fetchall()}
             if "citations" not in message_cols:
                 connection.execute("ALTER TABLE messages ADD COLUMN citations TEXT NOT NULL DEFAULT '[]'")

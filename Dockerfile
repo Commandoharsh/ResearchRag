@@ -7,6 +7,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     HF_HOME=/app/.cache/huggingface
 
 WORKDIR /app
+COPY alembic.ini .
 
 # Build tools are not needed for the pinned wheels; install only runtime OS packages.
 RUN apt-get update && apt-get install -y --no-install-recommends \

@@ -14,7 +14,7 @@ def test_alembic_configuration_points_to_migrations():
 def test_latest_schema_is_the_single_head_revision():
     config = Config(str(ROOT / "alembic.ini"))
     scripts = ScriptDirectory.from_config(config)
-    assert scripts.get_current_head() == "0004_workspaces"
+    assert scripts.get_current_head() == "0005_cleanup_workspace"
     expected = [
         ("0001_initial_schema", None),
         ("0002_document_ownership", "0001_initial_schema"),

@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
+import logging
 
 from backend.api.auth import decode_access_token
 from backend.api.dependencies import get_current_user
@@ -23,6 +24,7 @@ repository = UserRepository(
 auth_service = AuthService(
     repository
 )
+logger = logging.getLogger(__name__)
 
 
 class RegisterRequest(BaseModel):
@@ -57,17 +59,11 @@ def register(request: RegisterRequest):
         )
 
     except Exception as exc:
-        print(
-            f"[AUTH REGISTER ERROR] "
-            f"{type(exc).__name__}: {exc}"
-        )
+        logger.exception("Unexpected registration failure")
 
         raise HTTPException(
             status_code=500,
-            detail=(
-                "Registration failed due to "
-                f"{type(exc).__name__}: {exc}"
-            ),
+            detail="Registration failed due to an internal server error.",
         )
 
 

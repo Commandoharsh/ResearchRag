@@ -57,8 +57,11 @@ class WorkspaceRepository:
 
     def delete_empty(self, workspace_id: str, user_id: str):
         with self.database._connect() as connection:
+            if not self.database.is_postgres:
+                connection.execute("BEGIN IMMEDIATE")
             row = connection.execute(
-                "SELECT id FROM workspaces WHERE id = ? AND user_id = ?",
+                ("SELECT id FROM workspaces WHERE id = ? AND user_id = ?" +
+                 (" FOR UPDATE" if self.database.is_postgres else "")),
                 (workspace_id, user_id),
             ).fetchone()
             if row is None:
