@@ -15,3 +15,4 @@ class DocumentRecord:
     updated_at: datetime
     error_message: str | None = None
     user_id: str | None = None
+    workspace_id: str | None = None

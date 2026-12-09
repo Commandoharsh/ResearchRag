@@ -59,9 +59,9 @@ def test_invalid_file_type():
         "/index/pdf",
         files={
             "file": (
-                "test.txt",
-                b"this is not a pdf",
-                "text/plain",
+                "test.exe",
+                b"this is an unsupported file",
+                "application/octet-stream",
             )
         },
         headers=_auth_headers(),

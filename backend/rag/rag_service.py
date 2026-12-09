@@ -28,101 +28,63 @@ class RAGService:
         self.citation_service = CitationService()
         self.last_metrics = RAGMetrics()
 
-    def prepare(
-        self,
-        question: str,
-        conversation_context: str | None = None,
-        user_id: str | None = None,
-    ):
+    def prepare(self, question, conversation_context=None, user_id=None, workspace_id=None):
         metrics = RAGMetrics()
         total_start = time.perf_counter()
-
         start = time.perf_counter()
         question = self.query_preprocessor.preprocess(question)
         metrics.preprocessing_ms = (time.perf_counter() - start) * 1000
-
         start = time.perf_counter()
         rewritten_query = self.query_rewriter.rewrite(question, conversation_context)
         metrics.rewriting_ms = (time.perf_counter() - start) * 1000
-
         start = time.perf_counter()
         queries = self.multi_query_generator.generate(rewritten_query, num_queries=3)
         metrics.rewriting_ms += (time.perf_counter() - start) * 1000
-
         start = time.perf_counter()
         all_results = []
         for generated_query in queries:
-            retrieval_kwargs = {
-                "retrieval_k": settings.RAG_RETRIEVAL_K,
-                "final_k": settings.RAG_RETRIEVAL_K,
-            }
+            kwargs = {"retrieval_k": settings.RAG_RETRIEVAL_K, "final_k": settings.RAG_RETRIEVAL_K}
             if user_id is not None:
-                retrieval_kwargs["user_id"] = user_id
-            results = self.retriever.retrieve(generated_query, **retrieval_kwargs)
-            all_results.append(results)
+                kwargs["user_id"] = user_id
+            if workspace_id is not None:
+                kwargs["workspace_id"] = workspace_id
+            all_results.append(self.retriever.retrieve(generated_query, **kwargs))
         metrics.retrieval_ms = (time.perf_counter() - start) * 1000
-        metrics.retrieved_documents = sum(len(results) for results in all_results)
-
+        metrics.retrieved_documents = sum(len(items) for items in all_results)
         start = time.perf_counter()
         results = reciprocal_rank_fusion(all_results, top_k=settings.RAG_TOP_K)
         metrics.fusion_ms = (time.perf_counter() - start) * 1000
         results = self.deduplicator.deduplicate(results)
         results = self.context_orderer.order(results)
-
         start = time.perf_counter()
         for result in results:
-            result.content = self.context_compressor.compress(
-                rewritten_query, result.content
-            )
+            result.content = self.context_compressor.compress(rewritten_query, result.content)
         metrics.compression_ms = (time.perf_counter() - start) * 1000
         metrics.final_documents = len(results)
         context = self.context_builder.build(results)
         metrics.total_ms = (time.perf_counter() - total_start) * 1000
         self.last_metrics = metrics
-        return {
-            "question": question,
-            "rewritten_query": rewritten_query,
-            "queries": queries,
-            "results": results,
-            "context": context,
-            "metrics": metrics,
-        }
+        return {"question": question, "rewritten_query": rewritten_query, "queries": queries,
+                "results": results, "context": context, "metrics": metrics}
 
-    def query(
-        self,
-        question: str,
-        conversation_context: str | None = None,
-        user_id: str | None = None,
-    ):
+    def query(self, question, conversation_context=None, user_id=None, workspace_id=None):
         total_start = time.perf_counter()
-        prepare_kwargs = {
-            "question": question,
-            "conversation_context": conversation_context,
-        }
+        prepare_kwargs = {"question": question, "conversation_context": conversation_context}
         if user_id is not None:
             prepare_kwargs["user_id"] = user_id
+        if workspace_id is not None:
+            prepare_kwargs["workspace_id"] = workspace_id
         prepared = self.prepare(**prepare_kwargs)
-
         generation_start = time.perf_counter()
         answer = self.answer_generator.generate(
             question=prepared["question"], context=prepared["context"]
         )
-        generation_ms = (time.perf_counter() - generation_start) * 1000
-
-        response = self.citation_service.build_response(
-            answer=answer, results=prepared["results"]
-        )
+        response = self.citation_service.build_response(answer=answer, results=prepared["results"])
         metrics = prepared["metrics"]
-        metrics.generation_ms = generation_ms
+        metrics.generation_ms = (time.perf_counter() - generation_start) * 1000
         metrics.total_ms = (time.perf_counter() - total_start) * 1000
         self.last_metrics = metrics
-        return {
-            "question": prepared["question"],
-            "rewritten_query": prepared["rewritten_query"],
-            "queries": prepared["queries"],
-            "answer": response.answer,
-            "citations": response.citations,
-            "results": prepared["results"],
-            "context": prepared["context"],
-            "metrics": metrics,
-        }
+        return {"question": prepared["question"], "rewritten_query": prepared["rewritten_query"],
+                "queries": prepared["queries"], "answer": response.answer,
+                "citations": response.citations, "results": prepared["results"],
+                "context": prepared["context"], "metrics": metrics}

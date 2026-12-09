@@ -34,7 +34,7 @@ def load_dataset(path: str | Path) -> list[BenchmarkCase]:
     path = Path(path)
     if not path.exists():
         raise FileNotFoundError(f"Evaluation dataset not found: {path}")
-    raw = json.loads(path.read_text(encoding="utf-8"))
+    raw = json.loads(path.read_text(encoding="utf-8-sig"))
     rows = raw.get("cases") if isinstance(raw, dict) else raw
     if not isinstance(rows, list) or not rows:
         raise ValueError("Dataset must contain a non-empty JSON array or a 'cases' array.")

@@ -19,6 +19,7 @@ from backend.api.routes.indexing import router as indexing_router
 from backend.api.routes.metrics import router as metrics_router
 from backend.api.routes.query import router as query_router
 from backend.api.routes.stream import router as stream_router
+from backend.api.routes.workspaces import router as workspaces_router
 
 from backend.rag.application import create_rag_application
 from backend.cloud_config import validate_runtime_configuration
@@ -68,6 +69,7 @@ app.add_middleware(TimingMiddleware)
 app.add_exception_handler(Exception, global_exception_handler)
 
 app.include_router(auth_router)
+app.include_router(workspaces_router)
 app.include_router(documents_router)
 app.include_router(indexing_router)
 app.include_router(query_router)

@@ -2827,3 +2827,12 @@ button {
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
 @media (max-width: 900px) { .document-stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } .documents-toolbar { align-items: stretch; flex-direction: column; } .document-filters { flex-wrap: wrap; } .document-search { flex: 1; } }
 @media (max-width: 560px) { .documents-page-enhanced { padding: 22px 14px; } .document-stats-grid { gap: 9px; } .document-stat-card { padding: 13px; } .document-stat-value { font-size: 22px; } .documents-header { align-items: flex-start; gap: 10px; } .documents-header .refresh-button { padding: 9px; font-size: 0; } .document-filters select { width: 100%; } .citation-cards { grid-template-columns: 1fr; } }
+
+/* Workspace navigation */
+.workspace-switcher { padding: 12px 14px 14px; border-bottom: 1px solid rgba(148,163,184,.15); }
+.workspace-switcher .sidebar-section-title { display: flex; align-items: center; gap: 7px; }
+.workspace-switcher select { width: 100%; margin-top: 9px; padding: 9px 10px; border: 1px solid rgba(148,163,184,.28); border-radius: 8px; background: #172033; color: #e2e8f0; font: inherit; }
+.workspace-actions { display: flex; gap: 5px; margin-top: 8px; }
+.workspace-actions button { display: inline-flex; align-items: center; gap: 4px; padding: 6px 7px; border: 1px solid rgba(148,163,184,.18); border-radius: 6px; background: transparent; color: #cbd5e1; font-size: 11px; cursor: pointer; }
+.workspace-actions button:hover { background: rgba(148,163,184,.12); color: #fff; }
+.workspace-actions button:disabled { opacity: .4; cursor: not-allowed; }

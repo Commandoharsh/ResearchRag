@@ -212,6 +212,46 @@ runner](README_BENCHMARK_RUNNER.md)
     settings, retrieval parameters, and dataset version alongside
     benchmark results.
 
+## Reliability and deletion lifecycle
+
+Streaming responses use the configured LLM provider through
+`RAGApplication.answer_generator.llm` (also exposed as `RAGApplication.llm`
+for compatibility). Ollama and Gemini providers both support streaming.
+Provider and connection failures are represented as sanitized stream error
+events.
+
+Document deletion is database-first. The document row and a
+`document_cleanup_jobs` outbox record are committed together. A Celery
+cleanup task then removes Qdrant vectors and object storage; failures remain
+in the outbox and are retried with bounded attempts. Cleanup is idempotent,
+so repeated jobs do not require the original database record.
+
+Workspace deletion runs under a transaction lock and verifies ownership plus
+remaining documents and conversations before deleting. SQLite uses an
+immediate transaction; PostgreSQL locks the workspace row and can enforce
+workspace foreign keys with `ON DELETE RESTRICT`. Workspace and resource
+creation reject invalid workspace references.
+
+The BM25 retriever uses an atomic snapshot plus a content and metadata
+fingerprint. The index rebuilds whenever chunk IDs, content, document IDs,
+or metadata change, including same-chunk-count replacements and deletions.
+
+Unexpected registration failures are logged server-side and return only a
+fixed generic HTTP 500 detail. Validation and duplicate-email errors remain
+client-facing.
+
+Alembic migration `0005_cleanup_workspace` adds the cleanup outbox table
+and PostgreSQL workspace foreign-key constraints. Existing SQLite databases
+use application-level workspace validation because SQLite cannot alter those
+foreign-key constraints in place. Run PostgreSQL migrations explicitly:
+
+```bash
+alembic upgrade head
+```
+
+Do not run migrations against an SQLite `DATABASE_URL`; the normal SQLite
+database lifecycle initializes the outbox table automatically.
+
 ## Running tests
 
 Run the complete test suite from the repository root:
@@ -339,3 +379,39 @@ Potential areas for continued development:
 No license information is specified here. Unless a license file is added
 to the repository, the project should not be assumed to grant permission
 for reuse, modification, or redistribution.
+
+## Multi-workspace document libraries
+
+Each account can create multiple private workspaces. Documents, conversations, citations and retrieval results are scoped to the active workspace. A document uploaded to one workspace is not included in another workspace's dense or BM25 search results.
+
+### Supported uploads
+
+- PDF
+- Word: DOCX
+- Plain text: TXT
+- Markdown: MD
+- Comma-separated values: CSV
+- Excel: XLSX
+- PowerPoint: PPTX
+
+Uploads are limited to 25 MB per file. Text is extracted and indexed in the background; scanned PDFs without an extractable text layer require OCR before they can be searched.
+
+### Workspace API
+
+- `GET /workspaces` — list the signed-in user's workspaces (creates a default workspace when needed).
+- `POST /workspaces` — create a workspace with JSON `{"name":"Research Papers"}`.
+- `PATCH /workspaces/{workspace_id}` — rename a workspace.
+- `DELETE /workspaces/{workspace_id}` — delete an empty workspace. A workspace containing documents or conversations must be cleaned up first.
+- `POST /index` — multipart upload with `file` and `workspace_id`.
+- `GET /documents?workspace_id={id}` — list only the selected workspace's documents.
+- `GET /conversations?workspace_id={id}` — list only the selected workspace's conversations.
+
+### Database upgrade
+
+For PostgreSQL deployments, apply the new Alembic revision before starting the updated backend:
+
+```powershell
+alembic upgrade head
+```
+
+SQLite creates/updates the workspace tables and nullable workspace columns during the existing runtime bootstrap. Existing owned documents and conversations are associated with each user's initial `My Workspace` during migration. Unowned legacy documents remain unassigned rather than being exposed to an account.
